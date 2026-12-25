@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:;"
+  />
+  <title>OrchestraAI v6.1.0 — Open-Source Multi-AI Orchestrator &amp; Free API Hub</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">O</div>
+        <div class="brand-text">
+          <h1>OrchestraAI</h1>
+          <span id="brand-subtitle">Free API &amp; Local MoA Pipeline</span>
+        </div>
+      </div>
+
+      <!-- Router Card -->
+      <section class="sidebar-card" aria-label="Flowchart Router">
+        <div class="card-label-row">
+          <span id="router-card-label" class="card-label">LM Studio Router</span>
+          <div class="ollama-status-wrap">
+            <span id="router-dot" class="status-dot status-checking" title="Checking router..."></span>
+            <span id="router-status-text" class="status-caption">Checking...</span>
+            <button
+              id="refresh-router-btn"
+              class="icon-btn"
+              type="button"
+              title="Refresh models"
+              aria-label="Refresh models"
+            >&#8635;</button>
+          </div>
+        </div>
+
+        <div class="backend-toggle backend-toggle-4" role="group" aria-label="Router backend">
+          <button id="backend-lmstudio-btn" class="backend-btn active" type="button" data-backend="lmstudio">LM Studio</button>
+          <button id="backend-ollama-btn" class="backend-btn" type="button" data-backend="ollama">Ollama</button>
+          <button id="backend-freeapi-btn" class="backend-btn" type="button" data-backend="freeapi">Free API</button>
+          <button id="backend-nolocal-btn" class="backend-btn" type="button" data-backend="nolocal">Built-in</button>
+        </div>
+
+        <div id="local-router-fields">
+          <label class="field-label" for="router-url-input">Local Server URL</label>
+          <input
+            id="router-url-input"
+            class="text-input"
+            type="text"
+            value="http://127.0.0.1:1234/v1"
+            placeholder="http://127.0.0.1:1234/v1"
+            spellcheck="false"
+          />
+
+          <label id="router-model-label" class="field-label" for="router-model-select">Loaded Model</label>
+          <select id="router-model-select" class="select-input">
+            <option value="">Connecting to LM Studio...</option>
+          </select>
+
+          <div class="router-fallback-row">
+            <label class="checkbox-setting compact-check" title="Automatically switch to Built-in Planner if LM Studio/Ollama is offline or takes too long">
+              <input id="router-fallback-checkbox" type="checkbox" checked />
+              <span>Auto-fallback if slow/offline</span>
+            </label>
+            <div class="router-timeout-mini" title="Max seconds to wait for LM Studio/Ollama before auto-fallback">
+              <input id="router-timeout-input" class="text-input mini-num-input" type="number" min="15" max="300" step="15" value="120" />
+              <span class="mini-unit">s</span>
+            </div>
+          </div>
+          <label class="checkbox-setting compact-check" style="margin-top: 6px;" title="Allow your local LM Studio / Ollama model to also act as a specialist worker node in the flowchart &amp; Broadcast (100% private, unlimited tokens)">
+            <input id="local-worker-checkbox" type="checkbox" checked />
+            <span>Also contribute as Worker Node</span>
+          </label>
+          <p id="router-error-hint" class="error-hint hidden"></p>
+        </div>
+
+        <div id="nolocal-router-fields" class="hidden">
+          <label class="field-label" for="nolocal-mode-select">Zero-Model Planner</label>
+          <select id="nolocal-mode-select" class="select-input">
+            <option value="builtin">Instant Built-in Planner (0 ms, Zero Disk)</option>
+          </select>
+          <p class="nolocal-hint">Runs 100% without LM Studio or Ollama. Zero local models needed.</p>
+        </div>
+
+        <div id="freeapi-router-fields" class="hidden">
+          <label class="field-label" for="freeapi-router-select">Free API Router Provider</label>
+          <select id="freeapi-router-select" class="select-input">
+            <option value="api_groq">Groq Free API (Fastest JSON)</option>
+            <option value="api_gemini">Gemini Free API (AI Studio)</option>
+            <option value="api_openrouter">OpenRouter (:free)</option>
+            <option value="api_custom">Custom Free API</option>
+          </select>
+          <button id="open-freeapi-hub-btn" class="btn btn-secondary btn-sm" type="button" style="margin-top: 8px; width: 100%;">Manage Free API Keys</button>
+        </div>
+      </section>
+
+      <!-- Synthesizer & Run Options -->
+      <section class="sidebar-card" aria-label="Final Synthesizer & Settings">
+        <label class="field-label" for="synthesizer-select">Final Synthesizer</label>
+        <select id="synthesizer-select" class="select-input">
+          <option value="auto">Auto (Router Choice)</option>
+          <option id="synth-local-option" value="local">Local LM Studio</option>
+          <option value="none">None (Skip Synthesis)</option>
+          <optgroup label="Free APIs (100% Free)">
+            <option value="api_gemini">Gemini Free API</option>
+            <option value="api_groq">Groq Free API</option>
+            <option value="api_openrouter">OpenRouter (:free)</option>
+            <option value="api_custom">Custom Free API</option>
+          </optgroup>
+          <option value="manual">Copy/Paste Bundle (Manual)</option>
+        </select>
+
+        <div style="margin-top: 8px;">
+          <label class="field-label" for="timeout-sec-input">Request Timeout (s)</label>
+          <input id="timeout-sec-input" class="text-input" type="number" min="30" max="600" step="10" value="120" />
+        </div>
+
+        <label class="checkbox-setting" style="margin-top: 8px;">
+          <input id="autofailover-checkbox" type="checkbox" checked />
+          <span>Auto-failover on HTTP 429 limit</span>
+        </label>
+        <label class="checkbox-setting" title="Run an adversarial critique pass over specialist drafts before Final Synthesis to catch math/logic errors and contradictions">
+          <input id="audit-pass-checkbox" type="checkbox" />
+          <span>Audit &amp; Refinement pass</span>
+        </label>
+        <div id="auditor-select-wrap" class="hidden" style="margin-top: 6px;">
+          <label class="field-label" for="auditor-select">Auditor Model</label>
+          <select id="auditor-select" class="select-input">
+            <option value="auto">Auto (Best Free API / Local)</option>
+            <option value="api_groq">Groq Free API</option>
+            <option value="api_gemini">Gemini Free API</option>
+            <option value="api_openrouter">OpenRouter (:free)</option>
+            <option value="api_custom">Custom Free API</option>
+            <option value="local">Local Router Model</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- AI Workers Pool (Free APIs + Copy/Paste Assisted Mode) -->
+      <section class="sidebar-section providers-section" aria-label="AI Workers">
+        <div class="card-label-row">
+          <span class="card-label">AI Workers</span>
+          <span id="enabled-count-badge" class="mini-badge">0 / 5</span>
+        </div>
+
+        <div id="provider-list" class="provider-list"></div>
+      </section>
+
+      <footer class="sidebar-footer">
+        <span id="sidebar-footer-note" class="footer-note">Official Free APIs + Local AI + Copy/Paste Assisted Mode (zero browser automation).</span>
+      </footer>
+    </aside>
+
+    <!-- Main Panel -->
+    <main class="main-panel">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="view-switcher" role="tablist" aria-label="Workspace views">
+          <button id="nav-orchestrator-btn" class="view-tab active" type="button" role="tab" aria-selected="true" data-view="orchestrator">
+            Orchestrator View
+          </button>
+          <button id="nav-freeapi-btn" class="view-tab" type="button" role="tab" aria-selected="false" data-view="freeapi">
+            Free APIs <span id="freeapi-count-badge" class="tab-badge">0</span>
+          </button>
+          <button id="nav-history-btn" class="view-tab" type="button" role="tab" aria-selected="false" data-view="history">
+            History <span id="history-count-badge" class="tab-badge">0</span>
+          </button>
+        </div>
+
+        <div class="topbar-right">
+          <div class="theme-switcher" role="group" aria-label="UI Theme">
+            <button id="theme-obsidian-btn" class="theme-chip active" type="button" data-theme="obsidian" title="Obsidian Teal">Obsidian</button>
+            <button id="theme-helios-btn" class="theme-chip" type="button" data-theme="helios" title="Midnight Violet">Helios</button>
+            <button id="theme-daylight-btn" class="theme-chip" type="button" data-theme="daylight" title="Warm Daylight">Daylight</button>
+          </div>
+          <div class="pipeline-indicator">
+            <span id="pipeline-dot" class="status-dot status-idle"></span>
+            <span id="pipeline-status-text">Ready</span>
+            <span id="pipeline-elapsed" class="pipeline-elapsed hidden">0s</span>
+            <button id="skip-local-btn" class="btn btn-secondary btn-sm hidden" type="button" title="Stop waiting for local model and build flowchart instantly">Use Built-in Now</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Stacked Workspace Stage -->
+      <div class="workspace-stage">
+        <!-- View 1: Orchestrator View -->
+        <section id="view-orchestrator" class="view-pane active" aria-label="Orchestrator View">
+          <div class="orchestrator-scroll">
+            <!-- Master Prompt Composer -->
+            <div id="composer-dropzone" class="panel-card composer-card">
+              <div class="panel-header">
+                <div>
+                  <h2>Master Prompt</h2>
+                  <p id="composer-subtitle" class="panel-subtitle">
+                    Analyzes your prompt into an interactive Action Flowchart so you can review or swap AI models before running.
+                  </p>
+                </div>
+              </div>
+
+              <details class="advanced-composer-drawer">
+                <summary class="advanced-drawer-summary">Advanced Options (Strategy, Think Effort &amp; Presets)</summary>
+                <div class="advanced-drawer-body">
+                  <div class="composer-toggles">
+                    <div class="mode-toggle" role="group" aria-label="Dispatch strategy">
+                      <button id="strategy-moa-btn" class="mode-btn active" type="button" data-strategy="moa">Smart Flowchart</button>
+                      <button id="strategy-broadcast-btn" class="mode-btn" type="button" data-strategy="broadcast">Broadcast</button>
+                    </div>
+                    <div id="execution-mode-group" class="mode-toggle" role="group" aria-label="Execution mode">
+                      <button id="mode-review-btn" class="mode-btn active" type="button" data-mode="review">Review Flowchart</button>
+                      <button id="mode-autorun-btn" class="mode-btn" type="button" data-mode="auto">Auto-run</button>
+                    </div>
+                  </div>
+                  <div class="composer-subbar">
+                    <div class="preset-bar" aria-label="Prompt templates">
+                      <span class="preset-label">Presets:</span>
+                      <button class="preset-chip" type="button" data-preset="architecture">Architecture</button>
+                      <button class="preset-chip" type="button" data-preset="audit">Code Audit</button>
+                      <button class="preset-chip" type="button" data-preset="compare">Compare</button>
+                      <button class="preset-chip" type="button" data-preset="debug">Debug</button>
+                    </div>
+                    <div class="effort-bar" role="group" aria-label="Token usage budget">
+                      <span class="preset-label">Token / Think Mode:</span>
+                      <button id="effort-auto-btn" class="effort-chip active" type="button" data-effort="auto">Auto</button>
+                      <button id="effort-low-btn" class="effort-chip" type="button" data-effort="low">Low</button>
+                      <button id="effort-medium-btn" class="effort-chip" type="button" data-effort="medium">Medium</button>
+                      <button id="effort-high-btn" class="effort-chip" type="button" data-effort="high">High (Think)</button>
+                    </div>
+                  </div>
+                </div>
+              </details>
+
+              <!-- Output Deliverable Mode Bar -->
+              <div class="composer-subbar output-subbar">
+                <div class="output-bar" role="group" aria-label="Output deliverable mode">
+                  <span class="preset-label">Deliverable:</span>
+                  <button id="output-report-btn" class="output-chip active" type="button" data-output="report">Standard Report</button>
+                  <button id="output-paper-btn" class="output-chip" type="button" data-output="paper">Research Paper</button>
+                  <button id="output-slides-btn" class="output-chip" type="button" data-output="slides">Slide Deck (HTML)</button>
+                  <button id="output-visuals-btn" class="output-chip" type="button" data-output="visuals">Image / Visual Pack</button>
+                </div>
+              </div>
+
+              <textarea
+                id="master-prompt-input"
+                class="master-textarea"
+                rows="5"
+                placeholder="Describe your task or drop text/code files here... Example: Audit my Electron app architecture, suggest database options, and write a clean refactor plan."
+              ></textarea>
+
+              <!-- Attached Files Strip -->
+              <div id="attachments-strip" class="attachments-strip hidden"></div>
+
+              <div class="composer-actions">
+                <div class="composer-meta">
+                  <button id="attach-files-btn" class="btn btn-secondary btn-sm" type="button">+ Attach Files</button>
+                  <span class="shortcut-hint">Drag &amp; drop text/code files • Ctrl + Enter to run</span>
+                </div>
+                <div class="action-buttons">
+                  <button id="clear-btn" class="btn btn-ghost" type="button">Clear</button>
+                  <button id="cancel-run-btn" class="btn btn-danger hidden" type="button">Cancel Run</button>
+                  <button id="orchestrate-btn" class="btn btn-primary" type="button">Analyze &amp; Build Flowchart</button>
+                </div>
+              </div>
+
+              <div id="global-alert" class="alert-banner hidden" role="alert"></div>
+            </div>
+
+            <!-- Compact Collapsible Connection Monitor -->
+            <div id="connection-monitor-card" class="panel-card monitor-card" aria-label="Connection Monitor">
+              <div class="monitor-header">
+                <div class="monitor-title-wrap">
+                  <h3>Live Status</h3>
+                  <span id="monitor-summary-badge" class="mini-badge">Checking...</span>
+                </div>
+                <div class="action-buttons">
+                  <button id="monitor-test-router-btn" class="btn btn-ghost btn-sm" type="button">Test Router</button>
+                  <button id="monitor-check-all-btn" class="btn btn-ghost btn-sm" type="button">Refresh Status</button>
+                  <button id="toggle-log-drawer-btn" class="btn btn-secondary btn-sm" type="button">Logs &#9662;</button>
+                </div>
+              </div>
+
+              <div class="monitor-compact-strip">
+                <div class="monitor-router-row">
+                  <span id="monitor-router-dot" class="status-dot status-checking"></span>
+                  <span id="monitor-router-name" class="monitor-router-name">LM Studio</span>
+                  <span id="monitor-router-detail" class="monitor-router-detail">Connecting...</span>
+                  <span id="monitor-router-latency" class="pill pill-idle">—</span>
+                </div>
+                <div id="monitor-agents-grid" class="monitor-agents-grid"></div>
+              </div>
+
+              <div class="monitor-ticker-bar">
+                <span class="ticker-dot"></span>
+                <span id="monitor-live-ticker" class="monitor-live-ticker">Ready — waiting for prompt</span>
+              </div>
+
+              <div id="monitor-log-drawer" class="monitor-log-drawer hidden">
+                <div id="monitor-log" class="monitor-log" aria-live="polite"></div>
+              </div>
+            </div>
+
+            <!-- Interactive SVG Node-Graph Action Flowchart -->
+            <div id="plan-card" class="panel-card flowchart-card hidden">
+              <div class="panel-header">
+                <div>
+                  <div class="flowchart-title-row">
+                    <h2>Action Flowchart</h2>
+                    <span class="mini-badge flow-graph-pill">Interactive Node Graph</span>
+                  </div>
+                  <p id="plan-summary-text" class="panel-subtitle"></p>
+                </div>
+                <div class="plan-header-right">
+                  <button id="add-node-btn" class="btn btn-ghost btn-sm hidden" type="button">+ Add Node</button>
+                  <button id="edit-plan-btn" class="btn btn-secondary btn-sm hidden" type="button">Edit Flowchart</button>
+                  <button id="cancel-plan-btn" class="btn btn-ghost btn-sm hidden" type="button">Cancel</button>
+                  <button id="dispatch-plan-btn" class="btn btn-primary btn-sm hidden" type="button">Continue &amp; Execute Flowchart</button>
+                </div>
+              </div>
+
+              <div id="flowchart-canvas" class="flowchart-canvas">
+                <svg id="flowchart-svg" class="flowchart-svg" aria-hidden="true"></svg>
+
+                <!-- Stage 0: Input Trigger Node -->
+                <div class="flow-stage-row">
+                  <div id="flow-input-node" class="graph-node graph-node-input">
+                    <div class="graph-node-header">
+                      <span class="flow-stage-tag tag-input">TRIGGER • INPUT</span>
+                      <span id="flow-files-badge" class="mini-badge hidden">0 files</span>
+                    </div>
+                    <div id="flow-input-preview" class="flow-input-preview"></div>
+                    <span class="node-port node-port-out" data-port="input-out"></span>
+                  </div>
+                </div>
+
+                <!-- Stage 1: Parallel Specialist AI Nodes -->
+                <div id="plan-tasks-container" class="plan-tasks-grid"></div>
+
+                <!-- Stage 2: Final Synthesizer Node -->
+                <div class="flow-stage-row">
+                  <div id="flow-synth-node" class="graph-node graph-node-synth">
+                    <span class="node-port node-port-in" data-port="synth-in"></span>
+                    <div class="graph-node-header">
+                      <span class="flow-stage-tag tag-synth">MERGE • SYNTHESIS</span>
+                      <span id="plan-synth-badge" class="pill pill-info"></span>
+                    </div>
+                    <div class="flow-synth-body">
+                      <span class="flow-synth-caption">Combines all specialist outputs into one unified report via</span>
+                      <select id="flow-synth-select" class="select-input flow-synth-select" title="Change Final Synthesizer">
+                        <option value="auto">Auto (Router Choice)</option>
+                        <option value="local">Local Router Model</option>
+                        <option value="none">None (Raw Outputs)</option>
+                        <optgroup label="Free APIs (100% Free)">
+                          <option value="api_gemini">Gemini Free API</option>
+                          <option value="api_groq">Groq Free API</option>
+                          <option value="api_openrouter">OpenRouter (:free)</option>
+                          <option value="api_custom">Custom Free API</option>
+                        </optgroup>
+                        <option value="manual">Copy/Paste Bundle (Manual)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Final Synthesized Report Card -->
+            <div id="report-card" class="panel-card hidden">
+              <div class="panel-header">
+                <div class="report-title-wrap">
+                  <h2>Final Synthesized Report</h2>
+                  <span id="report-synth-badge" class="pill pill-done"></span>
+                </div>
+                <div class="action-buttons">
+                  <button id="toggle-raw-report-btn" class="btn btn-ghost btn-sm" type="button">Raw Markdown</button>
+                  <button id="export-report-btn" class="btn btn-ghost btn-sm" type="button">Export .md</button>
+                  <button id="export-slides-btn" class="btn btn-ghost btn-sm" type="button" title="Export as interactive keyboard-navigable HTML slide deck">Export Slides (.html)</button>
+                  <button id="copy-report-btn" class="btn btn-secondary btn-sm" type="button">Copy Report</button>
+                </div>
+              </div>
+              <div id="report-rendered" class="markdown-body"></div>
+              <pre id="report-raw" class="raw-markdown hidden"></pre>
+            </div>
+
+            <!-- Individual Specialist Responses -->
+            <div id="responses-card" class="panel-card hidden">
+              <div class="panel-header">
+                <div>
+                  <h2>Individual Specialist Outputs</h2>
+                  <p class="panel-subtitle">Expand any card to inspect, copy, or retry an individual AI node.</p>
+                </div>
+                <div class="action-buttons">
+                  <span id="responses-summary-badge" class="mini-badge"></span>
+                  <button id="resynthesize-btn" class="btn btn-secondary btn-sm" type="button">Re-Synthesize</button>
+                </div>
+              </div>
+              <div id="responses-accordion-list" class="accordion-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 2: Free API Hub View -->
+        <section id="view-freeapi" class="view-pane" aria-label="Free API Hub View">
+          <div class="orchestrator-scroll">
+            <div class="panel-card">
+              <div class="panel-header">
+                <div>
+                  <h2>Free API Hub (100% Free, Bring Your Own Keys)</h2>
+                  <p class="panel-subtitle">
+                    Add free-tier API keys from Google AI Studio, Groq, OpenRouter (:free), or any OpenAI-compatible provider. Keys are encrypted locally using OS safeStorage (Windows DPAPI) and unlock fast JSON routing, parallel specialist workers, adversarial audit passes, and clean synthesis.
+                  </p>
+                </div>
+              </div>
+              <div id="freeapi-grid" class="freeapi-grid"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 3: Run History View -->
+        <section id="view-history" class="view-pane" aria-label="Run History View">
+          <div class="orchestrator-scroll">
+            <div class="panel-card">
+              <div class="panel-header">
+                <div>
+                  <h2>Run History</h2>
+                  <p class="panel-subtitle">Saved locally on your machine. Click any past run to reload its flowchart, specialist outputs, and synthesized report.</p>
+                </div>
+                <div class="action-buttons">
+                  <input id="history-search-input" class="text-input history-search" type="text" placeholder="Filter history..." />
+                  <button id="history-clear-btn" class="btn btn-danger btn-sm" type="button">Clear All</button>
+                </div>
+              </div>
+              <div id="history-list" class="history-list"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="modules/state.js"></script>
+  <script src="modules/markdown.js"></script>
+  <script src="modules/history.js"></script>
+  <script src="modules/copypaste.js"></script>
+  <script src="modules/freeapi.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

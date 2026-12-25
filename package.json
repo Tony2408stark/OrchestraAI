@@ -1,0 +1,29 @@
+{
+  "name": "orchestra-ai",
+  "version": "6.1.0",
+  "description": "Electron desktop Mixture-of-Agents orchestrator with local AI, OpenAI-compatible API providers, copy/paste workflows, optional adversarial review, and report export.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/orchestra.test.js"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "keywords": [
+    "electron",
+    "mixture-of-agents",
+    "ai-orchestrator",
+    "flowchart",
+    "lm-studio",
+    "ollama",
+    "gemini-api",
+    "groq",
+    "openrouter",
+    "free-api"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}
